@@ -15,6 +15,7 @@ pub mod Screen;
 mod StoryChoiceController;
 mod StoryViewController;
 mod DialogRaceOrientation;
+pub mod DialogSingleModeResultUpdateRankScoreRanking;
 mod RaceInfo;
 mod RaceUtil;
 mod SaveDataManager;
@@ -85,6 +86,7 @@ pub fn init() {
     StoryChoiceController::init(image);
     StoryViewController::init(image);
     DialogRaceOrientation::init(image);
+    DialogSingleModeResultUpdateRankScoreRanking::init(image);
     RaceInfo::init(image);
     RaceUtil::init(image);
     SaveDataManager::init(image);

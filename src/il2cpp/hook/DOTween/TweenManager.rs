@@ -2,7 +2,13 @@ use crate::{core::Hachimi, il2cpp::{symbols::get_method_addr, types::*}};
 
 type UpdateFn = extern "C" fn(update_type: i32, delta_time: f32, independent_time: f32);
 extern "C" fn Update(update_type: i32, mut delta_time: f32, mut independent_time: f32) {
-    let scale = Hachimi::instance().config.load().ui_animation_scale;
+    // 育成結算排名對話框開著時暫停 UI 加速（加速會讓它的「下一步」按鈕不出現，見該模組）
+    crate::il2cpp::hook::umamusume::DialogSingleModeResultUpdateRankScoreRanking::tick();
+    let scale = if crate::il2cpp::hook::umamusume::DialogSingleModeResultUpdateRankScoreRanking::PAUSE_UI_SPEED.load(std::sync::atomic::Ordering::Acquire) {
+        1.0
+    } else {
+        Hachimi::instance().config.load().ui_animation_scale
+    };
     if scale != 1.0 {
         delta_time *= scale;
         independent_time *= scale;
