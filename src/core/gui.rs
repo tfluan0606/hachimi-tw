@@ -1296,6 +1296,11 @@ impl ConfigEditor {
         ui.checkbox(&mut config.skill_data_desc, "");
         ui.end_row();
 
+        ui.label(t!("config_editor.skip_training_opening"))
+            .on_hover_text(t!("config_editor.skip_training_opening_hint"));
+        ui.checkbox(&mut config.skip_training_opening, "");
+        ui.end_row();
+
         ui.label(t!("config_editor.force_allow_dynamic_camera"));
         ui.checkbox(&mut config.force_allow_dynamic_camera, "");
         ui.end_row();

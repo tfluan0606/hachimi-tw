@@ -308,6 +308,9 @@ pub struct Config {
     /// 技能說明改成顯示實際發動條件與效果數值（讀 master.mdb 的 skill_data，移植自 Edge）。預設關。
     #[serde(default)]
     pub skill_data_desc: bool,
+    /// 育成開場劇情自動跳過，並略過緊接著的事件縮短設定框（照目前設定）。預設關。
+    #[serde(default)]
+    pub skip_training_opening: bool,
     /// 舊版（單一清單）的一鍵學習設定，只讀不寫：載入時搬進 `auto_skill_profiles` 的第一個設定檔。
     #[serde(default, skip_serializing)]
     pub auto_skill_list: Vec<String>,

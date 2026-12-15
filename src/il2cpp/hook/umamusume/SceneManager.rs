@@ -42,6 +42,7 @@ extern "C" fn ChangeView(
     }
 
     crate::windows::discord::on_view_changed(next_view_id);
+    super::StoryOpeningSkip::on_view_changed(next_view_id);
 }
 
 static mut GETCURRENTVIEWID_ADDR: usize = 0;

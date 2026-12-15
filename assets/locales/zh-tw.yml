@@ -139,6 +139,8 @@ config_editor:
   force_allow_dynamic_camera: "強制允許動態相機"
   skill_data_desc: "顯示技能詳細數據"
   skill_data_desc_hint: "把技能說明換成實際的發動條件與效果數值（讀取遊戲資料庫）。"
+  skip_training_opening: "自動跳過育成開場劇情"
+  skip_training_opening_hint: "開始育成時自動跳過開場劇情，並略過緊接著的事件縮短設定框（沿用目前的設定）。"
   live_theater_allow_same_chara: "演唱會劇場中\n允許設置相同角色"
   physics_update_mode: "物理運算模式"
 

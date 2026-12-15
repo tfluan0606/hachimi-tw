@@ -49,6 +49,8 @@ pub mod WorkDataManager;
 // 育成技能學習頁的「自動學習」按鈕
 #[cfg(target_os = "windows")]
 pub mod SingleModeSkillLearningViewController;
+#[cfg(target_os = "windows")]
+pub mod StoryOpeningSkip;
 
 pub mod HttpHelper;
 
@@ -104,6 +106,7 @@ pub fn init() {
         HomeCharacterCreator::init(image);
         PaymentUtility::init(image);
         SingleModeSkillLearningViewController::init(image);
+        StoryOpeningSkip::init(image);
     }
     } // end #[cfg(not(feature = "capture-only"))]
 }

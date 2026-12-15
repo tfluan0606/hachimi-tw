@@ -141,6 +141,8 @@ config_editor:
   force_allow_dynamic_camera: "Force allow\ndynamic camera"
   skill_data_desc: "Skill data descriptions"
   skill_data_desc_hint: "Replace skill descriptions with the actual activation conditions and effect values (read from the game database)."
+  skip_training_opening: "Skip career opening story"
+  skip_training_opening_hint: "Automatically skip the opening story when a career starts, and skip the event shortening dialog that follows (keeps your current setting)."
   live_theater_allow_same_chara: "Live theater\nallow same chara"
   physics_update_mode: "Physics update\nmode"
   disable_skill_name_translation: "Disable skill name\ntranslation"

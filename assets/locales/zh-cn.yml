@@ -135,6 +135,8 @@ config_editor:
   force_allow_dynamic_camera: "强制启用动态镜头"
   skill_data_desc: "显示技能详细数据"
   skill_data_desc_hint: "把技能说明换成实际的发动条件与效果数值（读取游戏数据库）。"
+  skip_training_opening: "自动跳过育成开场剧情"
+  skip_training_opening_hint: "开始育成时自动跳过开场剧情，并略过紧接着的事件缩短设置框（沿用目前的设置）。"
   live_theater_allow_same_chara: "在 LIVE 剧场中\n允许设置多个相同角色"
   physics_update_mode: "物理引擎更新模式"
   disable_skill_name_translation: "禁用技能名称翻译"
