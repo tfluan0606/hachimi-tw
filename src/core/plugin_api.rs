@@ -2,7 +2,64 @@ use std::ffi::{c_char, c_void, CStr};
 
 use crate::{core::{Hachimi, Interceptor}, il2cpp::{self, types::{il2cpp_array_size_t, FieldInfo, Il2CppArray, Il2CppClass, Il2CppImage, Il2CppObject, Il2CppThread, Il2CppTypeEnum, MethodInfo}}};
 
-pub const VERSION: i32 = 1;
+/// 2：新增 gui_show_notification、add_view_changed_callback、add_api_response_callback（接在 Vtable 尾端，舊外掛不受影響）
+pub const VERSION: i32 = 2;
+
+/// 畫面切換通知：SceneManager.ChangeView 執行完後在遊戲主執行緒呼叫。
+pub type ViewChangedFn = extern "C" fn(scene_manager: *mut Il2CppObject, prev_view_id: i32, next_view_id: i32);
+/// API 回應通知：每個遊戲 API 回應解成 JSON 後呼叫（UTF-8、不含結尾 NUL；指標只在呼叫期間有效）。
+/// 在遊戲收回應的那條執行緒上呼叫，不保證是主執行緒；要碰遊戲物件請自己排到主執行緒。
+pub type ApiResponseFn = extern "C" fn(json: *const u8, len: usize);
+
+static VIEW_CHANGED_CBS: std::sync::Mutex<Vec<ViewChangedFn>> = std::sync::Mutex::new(Vec::new());
+static API_RESPONSE_CBS: std::sync::Mutex<Vec<ApiResponseFn>> = std::sync::Mutex::new(Vec::new());
+
+/// 給 SceneManager hook 呼叫
+pub fn notify_view_changed(scene_manager: *mut Il2CppObject, prev_view_id: i32, next_view_id: i32) {
+    let cbs = VIEW_CHANGED_CBS.lock().unwrap().clone();
+    for cb in cbs {
+        cb(scene_manager, prev_view_id, next_view_id);
+    }
+}
+
+pub fn has_api_response_callbacks() -> bool {
+    !API_RESPONSE_CBS.lock().unwrap().is_empty()
+}
+
+/// 給 API 回應擷取呼叫（沒有外掛登記時呼叫端不必先序列化）
+pub fn notify_api_response(json: &str) {
+    let cbs = API_RESPONSE_CBS.lock().unwrap().clone();
+    for cb in cbs {
+        cb(json.as_ptr(), json.len());
+    }
+}
+
+unsafe extern "C" fn gui_show_notification(message: *const c_char) {
+    if message.is_null() {
+        return;
+    }
+    let message = CStr::from_ptr(message).to_string_lossy().into_owned();
+    // 另開執行緒：呼叫端可能在遊戲主執行緒，不讓它卡在等介面的鎖
+    std::thread::spawn(move || {
+        if let Some(mutex) = crate::core::Gui::instance() {
+            mutex.lock().unwrap().show_notification(&message);
+        }
+    });
+}
+
+unsafe extern "C" fn add_view_changed_callback(cb: ViewChangedFn) {
+    let mut cbs = VIEW_CHANGED_CBS.lock().unwrap();
+    if !cbs.iter().any(|c| *c as usize == cb as usize) {
+        cbs.push(cb);
+    }
+}
+
+unsafe extern "C" fn add_api_response_callback(cb: ApiResponseFn) {
+    let mut cbs = API_RESPONSE_CBS.lock().unwrap();
+    if !cbs.iter().any(|c| *c as usize == cb as usize) {
+        cbs.push(cb);
+    }
+}
 
 pub type HachimiInitFn = extern "C" fn(vtable: *const Vtable, version: i32) -> InitResult;
 
@@ -275,6 +332,11 @@ pub struct Vtable {
     pub il2cpp_get_singleton_like_instance: unsafe extern "C" fn(class: *mut Il2CppClass) -> *mut Il2CppObject,
 
     pub log: unsafe extern "C" fn(level: i32, target: *const c_char, message: *const c_char),
+
+    // —— VERSION 2 ——
+    pub gui_show_notification: unsafe extern "C" fn(message: *const c_char),
+    pub add_view_changed_callback: unsafe extern "C" fn(cb: ViewChangedFn),
+    pub add_api_response_callback: unsafe extern "C" fn(cb: ApiResponseFn),
 }
 
 impl Vtable {
@@ -307,6 +369,9 @@ impl Vtable {
         il2cpp_create_array,
         il2cpp_get_singleton_like_instance,
         log,
+        gui_show_notification,
+        add_view_changed_callback,
+        add_api_response_callback,
     };
 
     pub fn instantiate() -> Self {

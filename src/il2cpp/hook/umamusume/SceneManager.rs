@@ -35,7 +35,7 @@ extern "C" fn ChangeView(
         this, next_view_id, view_info, callback_on_change_view_cancel, callback_on_change_view_accept,
         force_change, is_fast_destroy
     );
-    CURRENT_VIEW_ID.store(next_view_id, atomic::Ordering::Relaxed);
+    let prev_view_id = CURRENT_VIEW_ID.swap(next_view_id, atomic::Ordering::Relaxed);
     if next_view_id == view_id::SPLASH {
         SPLASH_SHOWN.store(true, atomic::Ordering::Release);
         wnd_hook::drain_wm_size_buffer();
@@ -43,6 +43,7 @@ extern "C" fn ChangeView(
 
     crate::windows::discord::on_view_changed(next_view_id);
     super::StoryOpeningSkip::on_view_changed(next_view_id);
+    crate::core::plugin_api::notify_view_changed(this, prev_view_id, next_view_id);
 }
 
 static mut GETCURRENTVIEWID_ADDR: usize = 0;

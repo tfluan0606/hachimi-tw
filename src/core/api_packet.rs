@@ -91,6 +91,11 @@ pub fn capture_response(bytes: &[u8]) {
         return;
     }
 
+    // 外掛登記的 API 回應通知（沒人登記就不序列化）
+    if super::plugin_api::has_api_response_callbacks() {
+        super::plugin_api::notify_api_response(&json.to_string());
+    }
+
     // capture-only 建置：只撈練習賽結果，不碰因子卡片、不做全量落檔。
     #[cfg(feature = "capture-only")]
     {
