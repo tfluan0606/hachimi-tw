@@ -2,8 +2,13 @@ use std::ffi::{c_char, c_void, CStr};
 
 use crate::{core::{Hachimi, Interceptor}, il2cpp::{self, types::{il2cpp_array_size_t, FieldInfo, Il2CppArray, Il2CppClass, Il2CppImage, Il2CppObject, Il2CppThread, Il2CppTypeEnum, MethodInfo}}};
 
-/// 2：新增 gui_show_notification、add_view_changed_callback、add_api_response_callback（接在 Vtable 尾端，舊外掛不受影響）
+/// 2：新增 gui_show_notification、add_view_changed_callback、add_api_response_callback（接在 Vtable 尾端）。
+/// 既有外掛的入口 `hachimi_init` 一律收到 [`LEGACY_VERSION`]（已發布的外掛有的只認 1）；
+/// 要用新函式的外掛改匯出 [`INIT_V2_SYMBOL`]，收到的才是目前的 VERSION。兩種入口拿到的是同一份 Vtable。
 pub const VERSION: i32 = 2;
+pub const LEGACY_VERSION: i32 = 1;
+pub const INIT_SYMBOL: &std::ffi::CStr = c"hachimi_init";
+pub const INIT_V2_SYMBOL: &std::ffi::CStr = c"hachimi_init_v2";
 
 /// 畫面切換通知：SceneManager.ChangeView 執行完後在遊戲主執行緒呼叫。
 pub type ViewChangedFn = extern "C" fn(scene_manager: *mut Il2CppObject, prev_view_id: i32, next_view_id: i32);
@@ -381,11 +386,13 @@ impl Vtable {
 
 pub struct Plugin {
     pub name: String,
-    pub init_fn: HachimiInitFn
+    pub init_fn: HachimiInitFn,
+    /// 傳給入口的介面版本（舊入口＝LEGACY_VERSION）
+    pub api_version: i32
 }
 
 impl Plugin {
     pub fn init(&self) -> InitResult {
-        (self.init_fn)(&Vtable::instantiate(), VERSION)
+        (self.init_fn)(&Vtable::instantiate(), self.api_version)
     }
 }

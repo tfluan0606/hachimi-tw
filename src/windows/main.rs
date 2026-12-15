@@ -23,11 +23,19 @@ pub fn load_libraries() -> Vec<Plugin> {
             if !handle.is_invalid() {
                 info!("Loaded library: {}", name);
 
-                let hachimi_init_addr = utils::get_proc_address(handle, c"hachimi_init");
-                if hachimi_init_addr != 0 {
+                // 新入口優先；沒有就用舊入口（介面版本固定給 1）
+                use crate::core::plugin_api::{INIT_SYMBOL, INIT_V2_SYMBOL, LEGACY_VERSION, VERSION};
+                let v2_addr = utils::get_proc_address(handle, INIT_V2_SYMBOL);
+                let (init_addr, api_version) = if v2_addr != 0 {
+                    (v2_addr, VERSION)
+                } else {
+                    (utils::get_proc_address(handle, INIT_SYMBOL), LEGACY_VERSION)
+                };
+                if init_addr != 0 {
                     plugins.push(Plugin {
                         name: name.clone(),
-                        init_fn: unsafe { std::mem::transmute(hachimi_init_addr) }
+                        init_fn: unsafe { std::mem::transmute(init_addr) },
+                        api_version
                     });
                 }
 
