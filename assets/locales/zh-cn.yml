@@ -137,6 +137,8 @@ config_editor:
   skill_data_desc_hint: "把技能说明换成实际的发动条件与效果数值（读取游戏数据库）。"
   skip_training_opening: "自动跳过育成开场剧情"
   skip_training_opening_hint: "开始育成时自动跳过开场剧情，并略过紧接着的事件缩短设置框（沿用目前的设置）。"
+  skip_roulette_animation: "跳过活动转盘动画与弹窗"
+  skip_roulette_animation_hint: "剧情活动 BINGO 转盘点击「开始」后直接结算，跳过转盘动画、奖励与宾果弹窗；仍由自己点击开始与换页。"
   live_theater_allow_same_chara: "在 LIVE 剧场中\n允许设置多个相同角色"
   physics_update_mode: "物理引擎更新模式"
   disable_skill_name_translation: "禁用技能名称翻译"

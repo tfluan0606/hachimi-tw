@@ -124,6 +124,26 @@ pub fn single_mode_propers() -> Option<[i32; 8]> {
     Some(out)
 }
 
+/// 劇情活動 BINGO 轉盤：目前的賓果卡是否已經全部完成、需要切換到下一張。
+/// `WorkDataManager.Instance.RouletteDerbyData.NeedChangeSheet`；拿不到資料時回 `None`。
+pub fn roulette_need_change_sheet() -> Option<bool> {
+    let this = instance();
+    let get_data = method_of(this, c"get_RouletteDerbyData", 0);
+    if get_data == 0 {
+        return None;
+    }
+    let get_data: extern "C" fn(*mut Il2CppObject, *const c_void) -> *mut Il2CppObject =
+        unsafe { std::mem::transmute(get_data) };
+    let data = get_data(this, std::ptr::null());
+    let get_need = method_of(data, c"get_NeedChangeSheet", 0);
+    if get_need == 0 {
+        return None;
+    }
+    let get_need: extern "C" fn(*mut Il2CppObject, *const c_void) -> bool =
+        unsafe { std::mem::transmute(get_need) };
+    Some(get_need(data, std::ptr::null()))
+}
+
 pub fn init(umamusume: *const Il2CppImage) {
     get_class_or_return!(umamusume, Gallop, WorkDataManager);
 

@@ -143,6 +143,8 @@ config_editor:
   skill_data_desc_hint: "Replace skill descriptions with the actual activation conditions and effect values (read from the game database)."
   skip_training_opening: "Skip career opening story"
   skip_training_opening_hint: "Automatically skip the opening story when a career starts, and skip the event shortening dialog that follows (keeps your current setting)."
+  skip_roulette_animation: "Skip event roulette animations"
+  skip_roulette_animation_hint: "Skip spin animations and reward/bingo popups in Story Event BINGO Roulette after clicking Start. You still click Start and Exchange Sheet manually."
   live_theater_allow_same_chara: "Live theater\nallow same chara"
   physics_update_mode: "Physics update\nmode"
   disable_skill_name_translation: "Disable skill name\ntranslation"

@@ -141,6 +141,8 @@ config_editor:
   skill_data_desc_hint: "把技能說明換成實際的發動條件與效果數值（讀取遊戲資料庫）。"
   skip_training_opening: "自動跳過育成開場劇情"
   skip_training_opening_hint: "開始育成時自動跳過開場劇情，並略過緊接著的事件縮短設定框（沿用目前的設定）。"
+  skip_roulette_animation: "跳過活動轉盤動畫與彈窗"
+  skip_roulette_animation_hint: "劇情活動 BINGO 轉盤點「開始」後直接結算，跳過轉盤動畫、獎勵與賓果彈窗；仍由自己點開始與換頁。"
   live_theater_allow_same_chara: "演唱會劇場中\n允許設置相同角色"
   physics_update_mode: "物理運算模式"
 
