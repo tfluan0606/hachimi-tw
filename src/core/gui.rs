@@ -1333,6 +1333,48 @@ impl ConfigEditor {
         ui.add(egui::Slider::new(&mut config.live_playback_speed, 0.1..=4.0).step_by(0.05));
         ui.end_row();
 
+        #[cfg(target_os = "windows")]
+        {
+            ui.label("賽事網頁每日任務")
+                .on_hover_text("登入遊戲後自動跟 Komoe SDK 拿鑰匙，並在每日任務①～⑤完成後領取賽事網頁積分（登入網頁、登入遊戲、分享拼圖、任務①～⑤）。");
+            if ui.checkbox(&mut config.event_daily_claim, "").changed() && config.event_daily_claim {
+                super::event_daily::nudge();
+            }
+            ui.end_row();
+
+            ui.label("verify_token")
+                .on_hover_text("通常不用填，登入後會自動讀。SDK 讀不到時才把賽事網頁網址裡 verify_token= 後面那一段貼上，整段網址也可以。");
+            ui.add(egui::TextEdit::singleline(&mut config.event_verify_token).password(true).desired_width(260.0));
+            ui.end_row();
+
+            ui.label(super::event_daily::status_text());
+            if ui.button("現在領取").clicked() {
+                super::event_daily::nudge();
+            }
+            ui.end_row();
+
+            ui.label("任務狀態");
+            ui.vertical(|ui| {
+                let rows = super::event_daily::task_rows();
+                if rows.is_empty() {
+                    ui.small("尚未查詢");
+                } else {
+                    for row in rows {
+                        ui.horizontal_wrapped(|ui| {
+                            let color = match row.state {
+                                "已領取" => egui::Color32::from_rgb(90, 170, 90),
+                                "可領取" => egui::Color32::from_rgb(210, 160, 50),
+                                _ => egui::Color32::GRAY,
+                            };
+                            ui.label(egui::RichText::new(row.state).color(color).strong());
+                            ui.label(&row.title);
+                        });
+                    }
+                }
+            });
+            ui.end_row();
+        }
+
         // 只在真的在播的時候顯示進度，其他畫面掛一條不動的條沒有意義
         {
             use crate::il2cpp::hook::umamusume::Director;

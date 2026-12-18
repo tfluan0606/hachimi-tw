@@ -19,6 +19,8 @@ pub mod main_thread;
 pub mod skill_catalog;
 pub mod skill_score;
 pub mod http;
+#[cfg(target_os = "windows")]
+pub mod event_daily;
 pub mod api_packet;
 #[cfg(target_os = "windows")]
 pub mod factor_card;

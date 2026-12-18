@@ -242,6 +242,7 @@ impl Hachimi {
             self.updater.clone().check_for_updates(false);
             // 有啟用的外掛（而且設定了更新清單）才檢查外掛更新
             self.plugin_updater.clone().check(false);
+            super::event_daily::start();
         }
     }
 }
@@ -332,6 +333,15 @@ pub struct Config {
     pub auto_skill_max_score: bool,
     #[serde(default)]
     pub live_theater_allow_same_chara: bool,
+    /// 4.5 週年賽事網頁每日任務：遊戲每日任務①～⑤完成後自動領取。預設關。
+    #[serde(default)]
+    pub event_daily_claim: bool,
+    /// 賽事網頁網址的 verify_token。只寫進本機 config.json，不進版控。
+    #[serde(default)]
+    pub event_verify_token: String,
+    /// 賽事網頁 game_id。空的話用 6828。
+    #[serde(default = "Config::default_event_game_id")]
+    pub event_game_id: String,
     #[serde(default)]
     pub language: Language,
     pub physics_update_mode: Option<SpringUpdateMode>,
@@ -359,6 +369,7 @@ impl Config {
     fn default_story_choice_auto_select_delay() -> f32 { 0.75 }
     fn default_story_tcps_multiplier() -> f32 { 1.0 }
     fn default_ui_animation_scale() -> f32 { 1.0 }
+    fn default_event_game_id() -> String { "6828".to_owned() }
 }
 
 /// 一鍵學習的一組清單（例：「長距離逃」「短英大賽」）
