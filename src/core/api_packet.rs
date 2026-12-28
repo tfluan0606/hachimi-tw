@@ -327,6 +327,13 @@ pub mod practice_race {
     // —— RaceSimulateData 逐幀解析（1:1 port 自 race_replay/race_scenario.py，
     //    後者又 port 自 hakuraku src/data/RaceDataParser.ts）。全部小端、無對齊 padding。——
     const SCENARIO_VERSION: i32 = 100_000_002;
+    /// 2.30.5（2026-12-27 改版）起的版本：標頭少了 horse_result_size，每匹馬的結果改成不定長度
+    /// （前面先放各匹長度 int[horse_num]；每筆前 31 bytes 同舊格式，之後是 RunUpTimeRaw f32、
+    /// 沒發動的技能數 int、再來每個 (skill_id int, 原因 byte)——欄位名來自遊戲的
+    /// RaceSimulateHorseResultData／NoActivateSkill）。
+    const SCENARIO_VERSION_VARLEN: i32 = 100_000_005;
+    /// 舊格式一筆結果的長度（新格式每筆的固定部分也是這麼長）
+    const RESULT_BASE_SIZE: usize = 31;
 
     fn s_i32(b: &[u8], o: usize) -> Result<i32, String> {
         b.get(o..o + 4).ok_or_else(|| format!("truncated i32@{o}"))
@@ -363,16 +370,18 @@ pub mod practice_race {
 
         let max_length = s_i32(b, 0)?;
         let version = s_i32(b, 4)?;
-        if version != SCENARIO_VERSION {
-            return Err(format!("unsupported version {version}（want {SCENARIO_VERSION}）"));
+        if version != SCENARIO_VERSION && version != SCENARIO_VERSION_VARLEN {
+            return Err(format!("unsupported version {version}（want {SCENARIO_VERSION} or {SCENARIO_VERSION_VARLEN}）"));
         }
+        let varlen = version == SCENARIO_VERSION_VARLEN;
         let mut off = 4usize + max_length as usize;
 
         let distance_diff_max = s_f32(b, off)?;
         let horse_num = s_i32(b, off + 4)? as usize;
         let horse_frame_size = s_i32(b, off + 8)? as usize;
-        let horse_result_size = s_i32(b, off + 12)? as usize;
-        off += 16;
+        // 舊格式：這裡是 horse_result_size，後面才是 pad1；新格式沒有 horse_result_size，這格就是 pad1
+        let horse_result_size = if varlen { 0 } else { s_i32(b, off + 12)? as usize };
+        off += if varlen { 12 } else { 16 };
 
         let pad1 = s_i32(b, off)? as usize;
         off += 4 + pad1;
@@ -403,10 +412,28 @@ pub mod practice_race {
         let pad2 = s_i32(b, off)? as usize;
         off += 4 + pad2;
 
+        // 每筆結果的起點與長度
+        let mut spans = Vec::with_capacity(horse_num);
+        if varlen {
+            let table = off;
+            off += 4 * horse_num;
+            for i in 0..horse_num {
+                let sz = s_i32(b, table + 4 * i)? as usize;
+                if sz < RESULT_BASE_SIZE { return Err(format!("result size {sz} < {RESULT_BASE_SIZE}")); }
+                spans.push((off, sz));
+                off += sz;
+            }
+        }
+        else {
+            for i in 0..horse_num {
+                spans.push((off + i * horse_result_size, horse_result_size));
+            }
+            off += horse_num * horse_result_size;
+        }
+
         let mut results = Vec::with_capacity(horse_num);
-        for i in 0..horse_num {
-            let base = off + i * horse_result_size;
-            results.push(json!({
+        for &(base, size) in spans.iter() {
+            let mut r = json!({
                 "finish_order": s_i32(b, base)?,
                 "finish_time": jf(s_f32(b, base + 4)?),
                 "finish_diff_time": jf(s_f32(b, base + 8)?),
@@ -417,9 +444,27 @@ pub mod practice_race {
                 "running_style": s_u8(b, base + 22)?,
                 "defeat": s_i32(b, base + 23)?,
                 "finish_time_raw": jf(s_f32(b, base + 27)?),
-            }));
+            });
+            if varlen {
+                // 固定部分之後：RunUpTimeRaw、沒發動的技能清單。長度對不上（之後又改版）就把多的原樣留成 hex，不猜
+                let ext = base + RESULT_BASE_SIZE;
+                let n = if size >= RESULT_BASE_SIZE + 8 { s_i32(b, ext + 4)? } else { -1 };
+                if n >= 0 && size == RESULT_BASE_SIZE + 8 + 5 * n as usize {
+                    r["run_up_time_raw"] = jf(s_f32(b, ext)?);
+                    let mut skills = Vec::with_capacity(n as usize);
+                    for k in 0..n as usize {
+                        let o = ext + 8 + 5 * k;
+                        skills.push(json!({ "skill_id": s_i32(b, o)?, "reason": s_u8(b, o + 4)? }));
+                    }
+                    r["no_activate_skills"] = serde_json::Value::Array(skills);
+                }
+                else {
+                    let raw = b.get(ext..base + size).ok_or_else(|| format!("truncated result@{base}"))?;
+                    r["extra_hex"] = json!(raw.iter().map(|x| format!("{x:02x}")).collect::<String>());
+                }
+            }
+            results.push(r);
         }
-        off += horse_num * horse_result_size;
 
         let pad3 = s_i32(b, off)? as usize;
         off += 4 + pad3;
