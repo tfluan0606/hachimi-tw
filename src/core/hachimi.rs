@@ -249,7 +249,7 @@ impl Hachimi {
 /// 使用須知的版本。內容有實質更動、要所有人重看一次時加 1。
 pub const NOTICE_VERSION: u32 = 1;
 pub const NOTICE_TITLE: &str = "使用前請先看";
-pub const NOTICE_BUTTON: &str = "我了解";
+pub const NOTICE_BUTTON: &str = "知道了";
 pub const NOTICE_PARAGRAPHS: [&str; 3] = [
     "Hachimi TW 是開源、免費的第三方工具。如果你是付費取得，或不確定手上這份的來源，請留意自己的取得途徑。",
     "使用本工具，就是官方規範裡禁止的「使用第三方工具」。用了之後你就不再是「綠玩」，和腳本玩家、AI 玩家是同一類。",
@@ -358,7 +358,7 @@ pub struct Config {
     pub auto_skill_max_score: bool,
     #[serde(default)]
     pub live_theater_allow_same_chara: bool,
-    /// 使用者看過並按下「我了解」的使用須知版本（見 `NOTICE_VERSION`）；比它小就再跳一次
+    /// 已經跳過給使用者看的使用須知版本（見 `NOTICE_VERSION`）；比它小就再跳一次
     #[serde(default)]
     pub notice_ack: u32,
     #[serde(default)]
