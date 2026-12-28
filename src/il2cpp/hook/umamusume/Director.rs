@@ -4,13 +4,13 @@
 //! `AlterUpdate(this, deltaTime, isUpdateDeltaTime)`（2 參數），這裡是
 //!
 //! ```text
-//! AlterUpdateTimeline(System.Single& timescale)   ← 1 參數，by-ref
+//! AlterUpdateTimeline(System.Single deltaTime, System.Single& timescale)   ← 2.30.5 起 2 參數（之前只有 timescale）
 //! get_LiveCurrentTime() / get_LiveTotalTime()     ← 0 參數
 //! PauseLive(System.Boolean) / IsPauseLive() [static]
 //! ```
 //!
-//! 舊形狀對我們反而更順手：`timescale` 是 by-ref 傳的，直接改那個值就控制得了播放速度，
-//! 不必自己算 delta time。
+//! 舊形狀（1 參數）時 `timescale` 是 by-ref 輸入，直接改就控制得了播放速度；2.30.5 起它變成輸出
+//! （函式開頭寫 1.0），改成放大 `deltaTime`。
 //!
 //! 播放時間在 hook 裡就讀好存成 atomic，**不讓 GUI 去呼叫 il2cpp**——overlay 跑在
 //! Present 執行緒上，那不保證是遊戲主執行緒，從那裡碰 il2cpp 會出事。
@@ -57,17 +57,14 @@ impl_addr_wrapper_fn!(get_LiveCurrentTime, GETLIVECURRENTTIME_ADDR, f32, this: *
 static mut GETLIVETOTALTIME_ADDR: usize = 0;
 impl_addr_wrapper_fn!(get_LiveTotalTime, GETLIVETOTALTIME_ADDR, f32, this: *mut Il2CppObject);
 
-type AlterUpdateTimelineFn = extern "C" fn(this: *mut Il2CppObject, timescale: *mut f32);
-extern "C" fn AlterUpdateTimeline(this: *mut Il2CppObject, timescale: *mut f32) {
-    // by-ref 的 timescale 直接改，遊戲拿去算這一幀要推進多少
-    if !timescale.is_null() {
-        let speed = Hachimi::instance().config.load().live_playback_speed;
-        if speed != 1.0 {
-            unsafe { *timescale *= speed.clamp(0.1, 4.0); }
-        }
-    }
+type AlterUpdateTimelineFn = extern "C" fn(this: *mut Il2CppObject, delta_time: f32, timescale: *mut f32);
+extern "C" fn AlterUpdateTimeline(this: *mut Il2CppObject, delta_time: f32, timescale: *mut f32) {
+    // 2.30.5 起 timescale 變成輸出參數（函式一進來就寫成 1.0），改它沒用；
+    // 時間軸是拿 deltaTime 推進的，所以放大 deltaTime（同 Edge 對日服 AlterUpdate 的做法）。
+    let speed = Hachimi::instance().config.load().live_playback_speed;
+    let delta_time = if speed != 1.0 { delta_time * speed.clamp(0.1, 4.0) } else { delta_time };
 
-    get_orig_fn!(AlterUpdateTimeline, AlterUpdateTimelineFn)(this, timescale);
+    get_orig_fn!(AlterUpdateTimeline, AlterUpdateTimelineFn)(this, delta_time, timescale);
 
     // 趁還在正確的執行緒上，把播放進度抓下來
     if !this.is_null() && unsafe { GETLIVECURRENTTIME_ADDR } != 0 {
@@ -85,6 +82,6 @@ pub fn init(umamusume: *const Il2CppImage) {
         GETLIVETOTALTIME_ADDR = get_method_addr(Director, c"get_LiveTotalTime", 0);
     }
 
-    let AlterUpdateTimeline_addr = get_method_addr(Director, c"AlterUpdateTimeline", 1);
+    let AlterUpdateTimeline_addr = get_method_addr(Director, c"AlterUpdateTimeline", 2);
     new_hook!(AlterUpdateTimeline_addr, AlterUpdateTimeline);
 }

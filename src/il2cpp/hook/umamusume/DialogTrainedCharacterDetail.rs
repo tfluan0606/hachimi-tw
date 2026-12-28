@@ -15,7 +15,8 @@ use std::sync::Mutex;
 
 use super::WorkDataManager;
 
-// Open(TrainedCharaData, String trainerName, Action<bool> onClose, Action<(bool,bool)> onChangePartner) [static]
+// 2.30.5 起：Open(TrainedCharaData, String trainerName, Action<bool> onClose, Action<(bool,bool)> onChangePartner,
+//               bool hideParentCharaInfo, bool hideSuccessionHistory, int initialToggleIndex) [static]
 static OPEN_ADDR: AtomicUsize = AtomicUsize::new(0);
 
 /// 上一個由 [`open`] 開的視窗（弱參考：視窗被遊戲銷毀後就取不到）
@@ -56,11 +57,15 @@ pub fn open(trained_chara_id: i32) -> bool {
         *mut Il2CppString,
         *mut Il2CppObject,
         *mut Il2CppObject,
+        bool,
+        bool,
+        i32,
         *const std::ffi::c_void,
     ) -> *mut Il2CppObject = unsafe { std::mem::transmute(addr) };
     close_last_opened();
     // 訓練師名給空字串（自己的馬）；關閉、換練習夥伴兩個 callback 用不到，傳 null
-    let dialog = f(chara, "".to_il2cpp_string(), std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null());
+    // 不隱藏親代／繼承紀錄、初始分頁 0
+    let dialog = f(chara, "".to_il2cpp_string(), std::ptr::null_mut(), std::ptr::null_mut(), false, false, 0, std::ptr::null());
     if !dialog.is_null() {
         *LAST_OPENED.lock().unwrap() = Some(GCHandle::new_weak_ref(dialog, false));
     }
@@ -86,18 +91,29 @@ fn record(trained_chara_data: *mut Il2CppObject) {
     factor_card::set_last_viewed(get_id(trained_chara_data) as i64);
 }
 
-// CreateSetupParameter(TrainedCharaData, String trainerName, Action<(bool,bool)>, bool isSingleMode)
+// 2.30.5 起：CreateSetupParameter(TrainedCharaData, String trainerName, Action<(bool,bool)> onChangePartner,
+//     bool isSingleMode, bool isFollow, bool hideParentCharaInfo, bool hideSuccessionHistory, int initialToggleIndex)
 type CreateSetupParameterFn = extern "C" fn(
     *mut Il2CppObject,
     *mut Il2CppString,
     *mut Il2CppObject,
     bool,
+    bool,
+    bool,
+    bool,
+    i32,
 ) -> *mut Il2CppObject;
+
+#[allow(clippy::too_many_arguments)]
 extern "C" fn CreateSetupParameter(
     trained_chara_data: *mut Il2CppObject,
     trainer_name: *mut Il2CppString,
     on_change_partner: *mut Il2CppObject,
     is_single_mode: bool,
+    is_follow: bool,
+    hide_parent_chara_info: bool,
+    hide_succession_history: bool,
+    initial_toggle_index: i32,
 ) -> *mut Il2CppObject {
     record(trained_chara_data);
     get_orig_fn!(CreateSetupParameter, CreateSetupParameterFn)(
@@ -105,11 +121,15 @@ extern "C" fn CreateSetupParameter(
         trainer_name,
         on_change_partner,
         is_single_mode,
+        is_follow,
+        hide_parent_chara_info,
+        hide_succession_history,
+        initial_toggle_index,
     )
 }
 
 // CreateSetupParameterWithCharaSwitchButtonAsync(TrainedCharaData, int, int, Action<...>, Action<bool>,
-//                                                Action, UpdateCharacterButtonFrame, String)
+//                                                Action, UpdateCharacterButtonFrame, String, bool isFollow)  ← 2.30.5 起 9 參數
 type CreateSetupParameterAsyncFn = extern "C" fn(
     *mut Il2CppObject,
     i32,
@@ -119,6 +139,7 @@ type CreateSetupParameterAsyncFn = extern "C" fn(
     *mut Il2CppObject,
     *mut Il2CppObject,
     *mut Il2CppString,
+    bool,
 ) -> *mut Il2CppObject;
 #[allow(clippy::too_many_arguments)]
 extern "C" fn CreateSetupParameterWithCharaSwitchButtonAsync(
@@ -130,6 +151,7 @@ extern "C" fn CreateSetupParameterWithCharaSwitchButtonAsync(
     on_change_chara: *mut Il2CppObject,
     update_chara_button_frame: *mut Il2CppObject,
     trainer_name: *mut Il2CppString,
+    is_follow: bool,
 ) -> *mut Il2CppObject {
     record(trained_chara_data);
     get_orig_fn!(CreateSetupParameterWithCharaSwitchButtonAsync, CreateSetupParameterAsyncFn)(
@@ -141,18 +163,19 @@ extern "C" fn CreateSetupParameterWithCharaSwitchButtonAsync(
         on_change_chara,
         update_chara_button_frame,
         trainer_name,
+        is_follow,
     )
 }
 
 pub fn init(umamusume: *const Il2CppImage) {
     get_class_or_return!(umamusume, Gallop, DialogTrainedCharacterDetail);
 
-    // 同名多載以參數數量區分：(TrainedCharaData, string, Action, bool) = 4
-    let CreateSetupParameter_addr = get_method_addr(DialogTrainedCharacterDetail, c"CreateSetupParameter", 4);
+    // 同名多載以參數數量區分（2.30.5）：CreateSetupParameter 8（另一個多載 2）、Open 7（另兩個 2）
+    let CreateSetupParameter_addr = get_method_addr(DialogTrainedCharacterDetail, c"CreateSetupParameter", 8);
     let CreateSetupParameterAsync_addr =
-        get_method_addr(DialogTrainedCharacterDetail, c"CreateSetupParameterWithCharaSwitchButtonAsync", 8);
+        get_method_addr(DialogTrainedCharacterDetail, c"CreateSetupParameterWithCharaSwitchButtonAsync", 9);
 
-    OPEN_ADDR.store(get_method_addr(DialogTrainedCharacterDetail, c"Open", 4), Ordering::Relaxed);
+    OPEN_ADDR.store(get_method_addr(DialogTrainedCharacterDetail, c"Open", 7), Ordering::Relaxed);
 
     new_hook!(CreateSetupParameter_addr, CreateSetupParameter);
     new_hook!(CreateSetupParameterAsync_addr, CreateSetupParameterWithCharaSwitchButtonAsync);

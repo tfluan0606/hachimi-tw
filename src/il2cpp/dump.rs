@@ -2,6 +2,7 @@
 // 遊戲的 global-metadata.dat 字串表在硬碟上被加密（class/method 名讀不到），
 // 但 runtime 會解密到記憶體；我們的 DLL 已在進程內，直接用 il2cpp domain API 枚舉即可拿到真名。
 // 觸發：在資料目錄放一個名為 `dump_il2cpp` 的空檔，下次啟動就會 dump 到 `il2cpp_dump.txt`。
+// 方法一行一個；欄位行以 `FIELD ` 開頭（名稱、型別、位移），給 hook 核對物件欄位位移用。
 use std::{
     ffi::CStr,
     fs::File,
@@ -102,6 +103,21 @@ pub fn dump_all(out_path: &Path) -> std::io::Result<(usize, usize)> {
                     let sig = method_signature(m);
                     writeln!(w, "{full}::{mname}{sig}")?;
                     method_total += 1;
+                }
+
+                // 欄位：`FIELD Namespace.Class::name : Type @0xOFFSET [static]`
+                // offset 是從物件開頭算（已含 0x10 的物件標頭），外掛讀 `obj + offset` 直接可用。
+                let mut fiter: *mut c_void = null_mut();
+                loop {
+                    let f = il2cpp_class_get_fields(klass, &mut fiter);
+                    if f.is_null() {
+                        break;
+                    }
+                    let fname = cstr(il2cpp_field_get_name(f));
+                    let ftype = type_name(il2cpp_field_get_type(f));
+                    let is_static = il2cpp_field_get_flags(f) & 0x10 != 0;
+                    let off = il2cpp_field_get_offset(f);
+                    writeln!(w, "FIELD {full}::{fname} : {ftype} @0x{off:x}{}", if is_static { " [static]" } else { "" })?;
                 }
             }
         }

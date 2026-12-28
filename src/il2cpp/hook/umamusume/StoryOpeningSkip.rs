@@ -6,8 +6,8 @@
 //! 1. 開場劇情開始播放後呼叫 `StoryViewController.SkipStory()`（＝按右上「跳過」再確認）。
 //!    `SkipStory` 一開頭就用 TimelineController，劇情還沒載好會丟例外，所以劇情畫面建立後每幀讀狀態，
 //!    等 timeline 建好、還沒播完、frame 比第一次看到時多 15 以上（確定在播）才呼叫；最多等 45 秒。
-//!    讀的欄位（1.18 TW）：StoryViewController +0x18 → +0x168＝TimelineController；
-//!    TimelineController +0x80＝FrameCount、+0xc3＝IsFinished。對應的 getter 都是單純讀欄位，
+//!    讀的欄位（2.30.5；之前是 0x168／0x80／0xc3）：StoryViewController +0x18 → +0x170＝TimelineController；
+//!    TimelineController +0x88＝FrameCount、+0xcb＝IsFinished。對應的 getter 都是單純讀欄位，
 //!    但 get_TimelineController 在 +0x18 為 null 時會丟例外，所以不呼叫、直接讀記憶體。
 //!
 //! 2. 開場劇情結束後的「事件縮短設定」框（`DialogSingleModeShortCutSetting`）不開，直接進下一步，
@@ -108,10 +108,10 @@ fn poll() {
         OPENING.store(false, Ordering::Release);
         return;
     }
-    let tc = unsafe { rd(rd(vc, 0x18), 0x168) };
+    let tc = unsafe { rd(rd(vc, 0x18), 0x170) };
     let ready = tc != 0 && unsafe {
-        let finished = *((tc + 0xc3) as *const u8) != 0;
-        let frame = *((tc + 0x80) as *const i32);
+        let finished = *((tc + 0xcb) as *const u8) != 0;
+        let frame = *((tc + 0x88) as *const i32);
         if FIRST_FRAME.load(Ordering::Acquire) < 0 {
             FIRST_FRAME.store(frame, Ordering::Release);
         }

@@ -244,12 +244,9 @@ fn try_select(model: *mut Il2CppObject, entry: &Entry) -> bool {
 /// `quiet`＝試算用，不寫 info log
 fn try_select_impl(model: *mut Il2CppObject, entry: &Entry, quiet: bool) -> bool {
     let info = entry.info;
-    let mut available = call0::<bool>(info, c"get_IsAvailable").unwrap_or(false);
-    if !available {
-        // 上一階剛選進去時可用狀態可能還沒刷新
-        call0::<()>(entry.skill_info, c"UpdateAvailabilityInfo");
-        available = call0::<bool>(info, c"get_IsAvailable").unwrap_or(false);
-    }
+    // 2.30.5 起 SkillInfo.UpdateAvailabilityInfo 改成要帶一個集合、而且只會把不在集合裡的標成不可學（不再重算可用），
+    // 舊的「上一階剛選進去就刷新一次」沒有對應的呼叫了，直接看遊戲給的狀態。
+    let available = call0::<bool>(info, c"get_IsAvailable").unwrap_or(false);
     let need = call0::<i32>(info, c"get_CurrentNeedPoint").unwrap_or(i32::MAX);
     let remain = call0::<i32>(model, c"get_RemainingPoint").unwrap_or(0);
     if !available || need > remain {

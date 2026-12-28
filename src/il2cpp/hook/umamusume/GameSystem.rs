@@ -29,9 +29,11 @@ extern "C" fn InitializeGame_MoveNext(enumerator: *mut Il2CppObject) -> bool {
     moved
 }
 
-type InitializeGameFn = extern "C" fn(this: *mut Il2CppObject) -> IEnumerator;
-extern "C" fn InitializeGame(this: *mut Il2CppObject) -> IEnumerator {
-    let enumerator = get_orig_fn!(InitializeGame, InitializeGameFn)(this);
+// InitializeGame(System.Action onCompleteInitializeUI) -> IEnumerator（繁中服至少從 2.18.6 起就是 1 參數；
+// 之前用 0 去找一直是 null，這個 hook 沒生效過）
+type InitializeGameFn = extern "C" fn(this: *mut Il2CppObject, on_complete_initialize_ui: *mut Il2CppObject) -> IEnumerator;
+extern "C" fn InitializeGame(this: *mut Il2CppObject, on_complete_initialize_ui: *mut Il2CppObject) -> IEnumerator {
+    let enumerator = get_orig_fn!(InitializeGame, InitializeGameFn)(this, on_complete_initialize_ui);
     if Hachimi::instance().config.load().ui_scale == 1.0 { return enumerator; }
 
     if let Err(e) = enumerator.hook_move_next(InitializeGame_MoveNext) {
@@ -44,7 +46,7 @@ extern "C" fn InitializeGame(this: *mut Il2CppObject) -> IEnumerator {
 pub fn init(umamusume: *const Il2CppImage) {
     get_class_or_return!(umamusume, Gallop, GameSystem);
 
-    let InitializeGame_addr = get_method_addr(GameSystem, c"InitializeGame", 0);
+    let InitializeGame_addr = get_method_addr(GameSystem, c"InitializeGame", 1);
 
     new_hook!(InitializeGame_addr, InitializeGame);
 
