@@ -11,7 +11,7 @@ use windows::{
             SystemInformation::GetSystemDirectoryW,
             Threading::{OpenProcess, TerminateProcess, PROCESS_TERMINATE}
         },
-        UI::WindowsAndMessaging::{MessageBoxW, SetWindowPos, HWND_NOTOPMOST, HWND_TOPMOST, MB_ICONERROR, MB_OK, SWP_NOMOVE, SWP_NOSIZE}
+        UI::WindowsAndMessaging::{MessageBoxW, SetWindowPos, HWND_NOTOPMOST, HWND_TOPMOST, MB_ICONERROR, MB_ICONINFORMATION, MB_OK, MB_SETFOREGROUND, SWP_NOMOVE, SWP_NOSIZE}
     }
 };
 
@@ -113,6 +113,13 @@ pub fn get_scaling_res() -> Option<(i32, i32)> {
 pub unsafe fn set_window_topmost(hwnd: HWND, topmost: bool) -> Result<(), windows::core::Error> {
     let insert_after = if topmost { HWND_TOPMOST } else { HWND_NOTOPMOST };
     SetWindowPos(hwnd, Some(insert_after), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE)
+}
+
+/// 一般訊息框（會擋住呼叫的執行緒直到使用者按下確定，不要在遊戲主執行緒上叫）
+pub fn show_info(title: &str, text: &str) {
+    let title = U16CString::from_str_truncate(title);
+    let text = U16CString::from_str_truncate(text);
+    unsafe { MessageBoxW(None, PCWSTR(text.as_ptr()), PCWSTR(title.as_ptr()), MB_ICONINFORMATION | MB_OK | MB_SETFOREGROUND); }
 }
 
 pub fn show_error(e: impl AsRef<str>) {

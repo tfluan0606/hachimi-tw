@@ -246,6 +246,32 @@ impl Hachimi {
     }
 }
 
+/// 使用須知的版本。內容有實質更動、要所有人重看一次時加 1。
+pub const NOTICE_VERSION: u32 = 1;
+pub const NOTICE_TITLE: &str = "使用前請先看";
+pub const NOTICE_BUTTON: &str = "我了解";
+pub const NOTICE_PARAGRAPHS: [&str; 3] = [
+    "Hachimi TW 是開源、免費的第三方工具。如果你是付費取得，或不確定手上這份的來源，請留意自己的取得途徑。",
+    "使用本工具，就是官方規範裡禁止的「使用第三方工具」。用了之後你就不再是「綠玩」，和腳本玩家、AI 玩家是同一類。",
+    "帳號如果因此被官方停權，後果請自行承擔。",
+];
+
+impl Hachimi {
+    /// 使用須知還沒看過（第一次啟動，或更新後須知改版）
+    pub fn notice_pending(&self) -> bool {
+        self.config.load().notice_ack < NOTICE_VERSION
+    }
+
+    /// 記下使用者已經看過目前這版使用須知
+    pub fn ack_notice(&self) {
+        let mut config = (**self.config.load()).clone();
+        config.notice_ack = NOTICE_VERSION;
+        if let Err(e) = self.save_and_reload_config(config) {
+            error!("使用須知的已讀紀錄存不進 config：{}", e);
+        }
+    }
+}
+
 fn default_serde_instance<'a, T: Deserialize<'a>>() -> Option<T> {
     let empty_data = std::iter::empty::<((), ())>();
     let empty_deserializer = serde::de::value::MapDeserializer::<_, serde::de::value::Error>::new(empty_data);
@@ -332,6 +358,9 @@ pub struct Config {
     pub auto_skill_max_score: bool,
     #[serde(default)]
     pub live_theater_allow_same_chara: bool,
+    /// 使用者看過並按下「我了解」的使用須知版本（見 `NOTICE_VERSION`）；比它小就再跳一次
+    #[serde(default)]
+    pub notice_ack: u32,
     #[serde(default)]
     pub language: Language,
     pub physics_update_mode: Option<SpringUpdateMode>,

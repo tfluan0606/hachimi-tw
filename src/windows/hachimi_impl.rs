@@ -36,6 +36,16 @@ pub fn on_hooking_finished(hachimi: &Hachimi) {
         });
     }
 
+    // 使用須知：平常由遊戲內介面跳（見 gui.rs 的 NoticeDialog）；介面被關掉的人改用系統訊息框，
+    // 放在自己的執行緒上才不會卡住遊戲
+    if hachimi.config.load().disable_gui && hachimi.notice_pending() {
+        std::thread::spawn(|| {
+            use crate::core::hachimi::{NOTICE_PARAGRAPHS, NOTICE_TITLE};
+            utils::show_info(NOTICE_TITLE, &NOTICE_PARAGRAPHS.join("\n\n"));
+            Hachimi::instance().ack_notice();
+        });
+    }
+
     // Kill unity crash handler (just to be safe)
     unsafe {
         if let Err(e) = utils::kill_process_by_name(c"UnityCrashHandler64.exe") {

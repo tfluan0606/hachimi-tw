@@ -71,7 +71,11 @@ impl Gui {
         let context = egui::Context::default();
         Self::setup_context(&context);
 
-        let windows: Vec<BoxedWindow> = Vec::new();
+        let mut windows: Vec<BoxedWindow> = Vec::new();
+        // 第一次啟動（含更新後第一次）先跳使用須知，按了「我了解」才不再出現
+        if hachimi.notice_pending() {
+            windows.push(Box::new(NoticeDialog { id: random_id() }));
+        }
 
         let now = Instant::now();
         let instance = Gui {
@@ -815,6 +819,35 @@ fn modal_dialog(
         ui.add_space(12.0);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), add_buttons);
     }).should_close()
+}
+
+/// 使用須知。只有按按鈕才算看過（按 Esc 或點背景都不會關），按了就記進 config。
+struct NoticeDialog {
+    id: egui::Id
+}
+
+impl Window for NoticeDialog {
+    fn run(&mut self, ctx: &egui::Context) -> bool {
+        let mut done = false;
+        egui::Modal::new(self.id).show(ctx, |ui| {
+            ui.set_width(340.0f32.min(ctx.content_rect().width() - 48.0));
+            ui.heading(hachimi::NOTICE_TITLE);
+            for p in hachimi::NOTICE_PARAGRAPHS {
+                ui.add_space(8.0);
+                ui.label(p);
+            }
+            ui.add_space(12.0);
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui.button(hachimi::NOTICE_BUTTON).clicked() {
+                    done = true;
+                }
+            });
+        });
+        if done {
+            Hachimi::instance().ack_notice();
+        }
+        !done
+    }
 }
 
 pub struct SimpleYesNoDialog {
