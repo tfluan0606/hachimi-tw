@@ -340,6 +340,9 @@ pub struct Config {
     /// 劇情活動 BINGO 轉盤：跳過轉盤動畫與獎勵／賓果結算彈窗（仍由玩家自己點「開始」與「換頁」）。預設關。
     #[serde(default)]
     pub skip_roulette_animation: bool,
+    /// 育成結果畫面：選完因子後自動關掉育成完成角色頁，跳過後面只負責顯示的頁面與提示框，直接到「回首頁／再育成」。預設關。
+    #[serde(default)]
+    pub skip_training_result: bool,
     /// 舊版（單一清單）的一鍵學習設定，只讀不寫：載入時搬進 `auto_skill_profiles` 的第一個設定檔。
     #[serde(default, skip_serializing)]
     pub auto_skill_list: Vec<String>,

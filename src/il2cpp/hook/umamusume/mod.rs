@@ -53,6 +53,7 @@ pub mod SingleModeSkillLearningViewController;
 pub mod StoryOpeningSkip;
 #[cfg(target_os = "windows")]
 pub mod RouletteFastSkip;
+pub mod TrainingResultSkip;
 
 pub mod HttpHelper;
 
@@ -110,6 +111,7 @@ pub fn init() {
         SingleModeSkillLearningViewController::init(image);
         StoryOpeningSkip::init(image);
         RouletteFastSkip::init(image);
+        TrainingResultSkip::init(image);
     }
     } // end #[cfg(not(feature = "capture-only"))]
 }

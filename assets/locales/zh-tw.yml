@@ -143,6 +143,8 @@ config_editor:
   skip_training_opening_hint: "開始育成時自動跳過開場劇情，並略過緊接著的事件縮短設定框（沿用目前的設定）。"
   skip_roulette_animation: "跳過活動轉盤動畫與彈窗"
   skip_roulette_animation_hint: "劇情活動 BINGO 轉盤點「開始」後直接結算，跳過轉盤動畫、獎勵與賓果彈窗；仍由自己點開始與換頁。"
+  skip_training_result: "跳過育成結果的展示頁"
+  skip_training_result_hint: "育成結束選完因子後，自動關掉育成完成的角色頁，跳過紀錄更新、出賽紀錄、訓練員狀態、獲得道具、活動進度、追蹤訓練員、限定商店等頁面與提示，直接到「回首頁／再育成」。獎勵照常入帳。"
   live_theater_allow_same_chara: "演唱會劇場中\n允許設置相同角色"
   physics_update_mode: "物理運算模式"
 

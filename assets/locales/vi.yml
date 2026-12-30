@@ -138,6 +138,8 @@ config_editor:
   skip_training_opening_hint: "Tự động bỏ qua cốt truyện mở đầu khi bắt đầu huấn luyện và hộp thoại rút gọn sự kiện ngay sau đó (giữ nguyên thiết lập hiện tại)."
   skip_roulette_animation: "Bỏ qua hoạt ảnh vòng quay sự kiện"
   skip_roulette_animation_hint: "Bỏ qua hoạt ảnh quay và các hộp thoại phần thưởng/bingo trong vòng quay BINGO sự kiện sau khi nhấn Bắt đầu; bạn vẫn tự nhấn Bắt đầu và Đổi trang."
+  skip_training_result: "Bỏ qua các trang kết quả huấn luyện"
+  skip_training_result_hint: "Sau khi chọn nhân tố lúc kết thúc huấn luyện, tự đóng trang nhân vật đã huấn luyện và bỏ qua các trang kỷ lục, lịch sử đua, trạng thái huấn luyện viên, phần thưởng, tiến độ sự kiện, theo dõi huấn luyện viên và cửa hàng giới hạn, đi thẳng tới hộp thoại Về trang chủ / Huấn luyện lại. Phần thưởng vẫn được nhận như bình thường."
   live_theater_allow_same_chara: "Cho phép cùng\nnhân vật trong live"
   physics_update_mode: "Chế độ vật lý"
 
