@@ -83,7 +83,7 @@ pub fn store_response(json: &Value) {
                 found.extend(arr.iter());
             }
         }
-        // trained_chara：單隻（物件）或整份（陣列）
+        // trained_chara：單隻（物件）或整份（陣列；登入的回應、育成結束的回應）
         match src.get("trained_chara") {
             Some(Value::Array(arr)) => found.extend(arr.iter()),
             Some(one @ Value::Object(_)) => found.push(one),

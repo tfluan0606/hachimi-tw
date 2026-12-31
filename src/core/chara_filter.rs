@@ -1,6 +1,6 @@
 //! 馬娘篩選：用包包封包的資料篩練成角色，點結果直接開遊戲原生的詳細視窗。
 //!
-//! - 資料：進包包、或育成結束時，遊戲會收到整份練成角色（因子卡片已經在收，見 [`super::factor_card`]），
+//! - 資料：登入、進包包、育成結束時，遊戲會收到整份練成角色（因子卡片已經在收，見 [`super::factor_card`]），
 //!   這裡把它轉成好篩的 [`Horse`]，另外收「我的最愛」圖示與備忘錄（只有進包包那包才帶）。
 //! - 哪些是自己包包裡現有的：問遊戲本身的清單（`WorkTrainedCharaData.List`），收集表裡
 //!   別人的馬（好友、對手）和已經放生的馬就不會出現。
@@ -392,7 +392,7 @@ impl Filter {
 }
 
 static FILTER: Lazy<Mutex<Filter>> = Lazy::new(|| Mutex::new(Filter::default()));
-/// 上次讀包包清單時，收集表是第幾版：第一次打開分頁、以及之後收到新資料（進包包、育成結束）都重讀一次，
+/// 上次讀包包清單時，收集表是第幾版：第一次打開分頁、以及之後收到新資料（登入、進包包、育成結束）都重讀一次，
 /// 不然先開過分頁再育成結束的話，新收到的馬會被舊的包包清單濾掉
 static OWNED_GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(u64::MAX);
 
@@ -431,7 +431,7 @@ pub fn ui(ui: &mut egui::Ui) {
     let mut filter = FILTER.lock().unwrap();
     let filter = &mut *filter;
 
-    ui.label("進一次遊戲的包包（練成角色清單）或育成結束一次就有資料；點結果會在遊戲裡打開那隻的詳細資料，不會連線。");
+    ui.label("登入遊戲後就有資料；點結果會在遊戲裡打開那隻的詳細資料，不會連線。我的最愛圖示與備忘錄要進一次包包（練成角色清單）才有。");
     ui.add_space(4.0);
 
     // 條件區最多佔一半高度，剩下留給結果清單
@@ -616,7 +616,7 @@ pub fn ui(ui: &mut egui::Ui) {
                 Some(o) => {
                     ui.weak(format!("（包包 {} 隻，有資料 {} 隻）", o.len(), mine.len()));
                     if mine.len() < o.len() {
-                        ui.weak("缺的進一次包包或育成結束一次就會補上");
+                        ui.weak("缺的進一次包包就會補上");
                     }
                 }
                 None => {
