@@ -73,14 +73,22 @@ pub fn store_response(json: &Value) {
         FOLLOWER_NUM.store(n, Ordering::Relaxed);
     }
     let mut found: Vec<&Value> = Vec::new();
-    // add_trained_chara_array：育成剛結束、新進包包的那隻
-    for key in ["trained_chara_array", "add_trained_chara_array"] {
-        if let Some(arr) = data.get(key).and_then(|v| v.as_array()) {
-            found.extend(arr.iter());
+    // 育成結束的回應把整份包包放在 data.single_mode_finish_common.trained_chara（陣列，各劇本共用這個容器），
+    // 所以不用進包包也收得到。只多看這一個容器：別的巢狀容器（例如開始育成的
+    // single_mode_start_common.add_trained_chara_array）放的可能是別人的馬，編號會跟自己的撞。
+    for src in [Some(data), data.get("single_mode_finish_common")].into_iter().flatten() {
+        // add_trained_chara_array：育成剛結束、新進包包的那隻
+        for key in ["trained_chara_array", "add_trained_chara_array"] {
+            if let Some(arr) = src.get(key).and_then(|v| v.as_array()) {
+                found.extend(arr.iter());
+            }
         }
-    }
-    if let Some(one) = data.get("trained_chara").filter(|v| v.is_object()) {
-        found.push(one);
+        // trained_chara：單隻（物件）或整份（陣列）
+        match src.get("trained_chara") {
+            Some(Value::Array(arr)) => found.extend(arr.iter()),
+            Some(one @ Value::Object(_)) => found.push(one),
+            _ => {}
+        }
     }
     if found.is_empty() {
         return;
@@ -246,4 +254,27 @@ fn decode_png(bytes: &[u8]) -> Result<Portrait, Error> {
         other => return Err(err(format!("未支援的立繪色彩格式 {other:?}"))),
     };
     Ok(Portrait { width: info.width, height: info.height, rgba })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    /// 育成結束的回應：整份包包在 single_mode_finish_common.trained_chara（陣列）
+    #[test]
+    fn collects_finish_response() {
+        let one = |id: i64| json!({"trained_chara_id": id, "card_id": 100101, "factor_info_array": []});
+        store_response(&json!({"data": {"single_mode_finish_common": {"trained_chara_id": 900003, "trained_chara": [one(900001), one(900002), one(900003)]}}}));
+        // 別的巢狀容器不收（可能是別人的馬）
+        store_response(&json!({"data": {"single_mode_start_common": {"add_trained_chara_array": [one(900004)]}}}));
+        // 最上層的單隻、整份照舊
+        store_response(&json!({"data": {"trained_chara": one(900005), "trained_chara_array": [one(900006)]}}));
+        with_trained(|all| {
+            for id in [900001, 900002, 900003, 900005, 900006] {
+                assert!(all.contains_key(&id), "{id}");
+            }
+            assert!(!all.contains_key(&900004));
+        });
+    }
 }
