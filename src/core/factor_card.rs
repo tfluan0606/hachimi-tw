@@ -156,10 +156,10 @@ pub fn last_viewed_label() -> Option<String> {
     Some(format!("{name} #{id}"))
 }
 
-/// 畫出一張因子卡片，回傳存檔路徑。
+/// 畫卡片前的準備：取資料、排版用的內容、立繪（沒快取的會下載）、字型、主題、輸出資料夾。
 ///
 /// `trained_chara_id` 為 `None` 時取「使用者最後點開詳細視窗的那隻」。
-pub fn capture(trained_chara_id: Option<i64>) -> Result<PathBuf, Error> {
+fn prepare(trained_chara_id: Option<i64>) -> Result<(CardData, HashMap<i64, Portrait>, &'static Fonts, Theme, PathBuf), Error> {
     let target = trained_chara_id.or_else(|| match LAST_VIEWED.load(Ordering::Relaxed) {
         0 => None,
         id => Some(id),
@@ -202,11 +202,42 @@ pub fn capture(trained_chara_id: Option<i64>) -> Result<PathBuf, Error> {
     }
 
     let theme = if light_theme() { Theme::Light } else { Theme::Dark };
+    Ok((data, portraits, fonts, theme, dir))
+}
+
+/// 畫出一張因子卡片，回傳存檔路徑。
+///
+/// `trained_chara_id` 為 `None` 時取「使用者最後點開詳細視窗的那隻」。
+pub fn capture(trained_chara_id: Option<i64>) -> Result<PathBuf, Error> {
+    let (data, portraits, fonts, theme, dir) = prepare(trained_chara_id)?;
     let pixmap = factor_card::render(&data, &portraits, fonts, 2.0, theme, WATERMARK.as_ref());
     let path = dir.join(format!("{}_{}.png", data.trained_chara_id, sanitize(&data.name)));
     pixmap.save_png(&path).map_err(|e| err(format!("存檔失敗：{e}")))?;
     info!("[factor_card] 已輸出 {}", path.display());
     Ok(path)
+}
+
+/// 畫好的卡片（給介面直接顯示用，不存檔）：預乘 alpha 的 RGBA
+pub struct CardImage {
+    pub width: u32,
+    pub height: u32,
+    pub rgba: Vec<u8>,
+    /// 畫的時候用的像素倍率（顯示尺寸＝像素 ÷ 這個值）
+    pub scale: f32,
+}
+
+/// 畫一張因子卡片給介面顯示。`max_side`＝介面能吃的材質邊長上限，超過就縮小倍率重畫。
+pub fn preview(trained_chara_id: i64, max_side: usize) -> Result<CardImage, Error> {
+    let (data, portraits, fonts, theme, _) = prepare(Some(trained_chara_id))?;
+    let max_side = max_side.max(256) as f32;
+    let mut scale = (2.0f32).min((max_side - 1.0) / factor_card::DEFAULT_CARD_W);
+    let mut pixmap = factor_card::render(&data, &portraits, fonts, scale, theme, WATERMARK.as_ref());
+    // 寬度已經照上限算過；白因子很多的卡片可能是高度超過
+    if pixmap.height() as f32 > max_side {
+        scale *= (max_side - 1.0) / pixmap.height() as f32;
+        pixmap = factor_card::render(&data, &portraits, fonts, scale, theme, WATERMARK.as_ref());
+    }
+    Ok(CardImage { width: pixmap.width(), height: pixmap.height(), rgba: pixmap.data().to_vec(), scale })
 }
 
 /// 檔名安全化（Windows 不接受 `[]` 以外的一些字元，順手把空白也換掉）

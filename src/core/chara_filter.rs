@@ -4,7 +4,10 @@
 //!   這裡把它轉成好篩的 [`Horse`]，另外收「我的最愛」圖示與備忘錄（只有進包包那包才帶）。
 //! - 哪些是自己包包裡現有的：問遊戲本身的清單（`WorkTrainedCharaData.List`），收集表裡
 //!   別人的馬（好友、對手）和已經放生的馬就不會出現。
-//! - 開視窗：`DialogTrainedCharacterDetail.Open`，不連線。
+//! - 看一隻的內容有兩條路：
+//!   - 「看卡片」（預設）：在 Hachimi 自己的視窗裡畫因子卡片（[`factor_card::preview`]），不碰遊戲畫面，
+//!     不用先離開目前的遊戲畫面。
+//!   - 「在遊戲開」：`DialogTrainedCharacterDetail.Open`，開遊戲原生的詳細視窗（疊在遊戲畫面最上層），不連線。
 //!
 //! 介面在設定視窗的「馬娘篩選」分頁（[`ui`]），跑在沒有 attach il2cpp 的執行緒上，
 //! 所以碰遊戲的事一律用 [`super::main_thread::post`] 排到遊戲主執行緒。
@@ -253,6 +256,163 @@ fn open_in_game(id: i64) {
     });
 }
 
+// —— 在 Hachimi 視窗裡看卡片 ——
+
+enum CardState {
+    Loading,
+    Ready(std::sync::Arc<factor_card::CardImage>),
+    Failed(String),
+}
+
+/// 正在看的那隻；serial 每次換一隻就加一（背景畫好時用來確認使用者沒有又換一隻、介面用來判斷材質要不要重建）
+struct Viewing {
+    id: i64,
+    serial: u64,
+    state: CardState,
+}
+
+static VIEWING: Mutex<Option<Viewing>> = Mutex::new(None);
+static VIEW_SERIAL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// 上次畫結果清單時的順序（看卡片時的上一隻／下一隻照這個走）
+static HITS: Mutex<Vec<i64>> = Mutex::new(Vec::new());
+
+/// 在 Hachimi 視窗裡看這隻的因子卡片：背景畫（沒快取的立繪要下載），畫好再請介面重畫
+fn view_card(ctx: &egui::Context, id: i64) {
+    let serial = VIEW_SERIAL.fetch_add(1, Ordering::Relaxed) + 1;
+    *VIEWING.lock().unwrap() = Some(Viewing { id, serial, state: CardState::Loading });
+    STATUS.lock().unwrap().clear();
+    let max_side = ctx.input(|i| i.max_texture_side);
+    let ctx = ctx.clone();
+    std::thread::spawn(move || {
+        let state = match factor_card::preview(id, max_side) {
+            Ok(img) => CardState::Ready(std::sync::Arc::new(img)),
+            Err(e) => CardState::Failed(e.to_string()),
+        };
+        if let Some(v) = VIEWING.lock().unwrap().as_mut().filter(|v| v.serial == serial) {
+            v.state = state;
+        }
+        ctx.request_repaint();
+    });
+}
+
+/// 把這隻的卡片存成 PNG（跟「因子卡片」分頁的截圖同一個資料夾）
+fn save_card(ctx: &egui::Context, id: i64) {
+    *STATUS.lock().unwrap() = "存檔中…".to_owned();
+    let ctx = ctx.clone();
+    std::thread::spawn(move || {
+        *STATUS.lock().unwrap() = match factor_card::capture(Some(id)) {
+            Ok(path) => format!("已存到 {}", path.display()),
+            Err(e) => format!("存檔失敗：{e}"),
+        };
+        ctx.request_repaint();
+    });
+}
+
+/// 看卡片的畫面（取代條件與結果清單）；沒有在看任何一隻就回 false
+fn card_view(ui: &mut egui::Ui, skill_names: Option<&FnvHashMap<i32, String>>) -> bool {
+    let (id, serial) = match VIEWING.lock().unwrap().as_ref() {
+        Some(v) => (v.id, v.serial),
+        None => return false,
+    };
+    let ctx = ui.ctx().clone();
+    let (pos, total, prev, next) = {
+        let hits = HITS.lock().unwrap();
+        let pos = hits.iter().position(|&h| h == id);
+        (
+            pos,
+            hits.len(),
+            pos.filter(|&p| p > 0).map(|p| hits[p - 1]),
+            pos.and_then(|p| hits.get(p + 1).copied()),
+        )
+    };
+
+    ui.horizontal_wrapped(|ui| {
+        if ui.button("← 回清單").clicked() {
+            *VIEWING.lock().unwrap() = None;
+        }
+        if ui.add_enabled(prev.is_some(), egui::Button::new("上一隻")).clicked() {
+            view_card(&ctx, prev.unwrap());
+        }
+        if ui.add_enabled(next.is_some(), egui::Button::new("下一隻")).clicked() {
+            view_card(&ctx, next.unwrap());
+        }
+        if let Some(p) = pos {
+            ui.weak(format!("{} / {}", p + 1, total));
+        }
+        ui.separator();
+        if ui.button("在遊戲開").on_hover_text("在遊戲裡打開原生的詳細視窗（會疊在遊戲畫面最上層）").clicked() {
+            open_in_game(id);
+        }
+        if ui.button("存成 PNG").clicked() {
+            save_card(&ctx, id);
+        }
+    });
+    let status = STATUS.lock().unwrap().clone();
+    if !status.is_empty() {
+        ui.label(status);
+    }
+
+    // 名稱、數值、技能（文字）
+    let skills: Option<Vec<String>> = with_index(|horses| {
+        let h = horses.iter().find(|h| h.id == id)?;
+        ui.horizontal_wrapped(|ui| {
+            ui.label(egui::RichText::new(&h.name).strong());
+            ui.weak(format!("評價 {}　{}", h.rank_score,
+                STATS.iter().zip(h.stats).map(|((_, n), v)| format!("{n} {v}")).collect::<Vec<_>>().join("　")));
+        });
+        Some(h.skills.iter()
+            .map(|id| skill_names.and_then(|m| m.get(id)).cloned().unwrap_or_else(|| format!("#{id}")))
+            .collect())
+    });
+    ui.separator();
+
+    egui::ScrollArea::both()
+        .id_salt("chara_filter_card")
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            let image = match VIEWING.lock().unwrap().as_ref().filter(|v| v.serial == serial).map(|v| &v.state) {
+                Some(CardState::Ready(img)) => Ok(Some(img.clone())),
+                Some(CardState::Failed(e)) => Err(e.clone()),
+                _ => Ok(None),
+            };
+            match image {
+                Ok(Some(img)) => {
+                    // 材質跟著 egui Context 走（遊戲內選單和獨立視窗是不同的 Context），所以放在 Context 的暫存裡
+                    let key = egui::Id::new("chara_filter_card_tex");
+                    let cached = ui.ctx().data(|d| d.get_temp::<(u64, egui::TextureHandle)>(key)).filter(|(s, _)| *s == serial);
+                    let tex = match cached {
+                        Some((_, t)) => t,
+                        None => {
+                            let color = egui::ColorImage::from_rgba_premultiplied([img.width as usize, img.height as usize], &img.rgba);
+                            let t = ui.ctx().load_texture("chara_filter_card", color, egui::TextureOptions::LINEAR);
+                            ui.ctx().data_mut(|d| d.insert_temp(key, (serial, t.clone())));
+                            t
+                        }
+                    };
+                    // 顯示尺寸＝像素 ÷ 畫的倍率；比視窗寬就等比縮到剛好
+                    let natural = egui::vec2(img.width as f32, img.height as f32) / img.scale;
+                    let k = (ui.available_width() / natural.x).min(1.0).max(0.1);
+                    ui.add(egui::Image::new(egui::load::SizedTexture::new(tex.id(), natural * k)).fit_to_exact_size(natural * k));
+                }
+                Ok(None) => {
+                    ui.horizontal(|ui| {
+                        ui.spinner();
+                        ui.weak("卡片產生中…（第一次要下載立繪）");
+                    });
+                }
+                Err(e) => {
+                    ui.colored_label(ui.visuals().warn_fg_color, format!("卡片畫不出來：{e}"));
+                }
+            }
+            if let Some(skills) = &skills {
+                ui.add_space(6.0);
+                ui.label(egui::RichText::new(format!("技能（{}）", skills.len())).strong());
+                ui.label(skills.join("、"));
+            }
+        });
+    true
+}
+
 // —— 篩選條件 ——
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -428,10 +588,13 @@ pub fn ui(ui: &mut egui::Ui) {
         request_owned_refresh();
     }
     let skill_names = skill_names();
+    if card_view(ui, skill_names) {
+        return;
+    }
     let mut filter = FILTER.lock().unwrap();
     let filter = &mut *filter;
 
-    ui.label("登入遊戲後就有資料；點結果會在遊戲裡打開那隻的詳細資料，不會連線。我的最愛圖示與備忘錄要進一次包包（練成角色清單）才有。");
+    ui.label("登入遊戲後就有資料。「看卡片」在這個視窗裡顯示因子卡片，不碰遊戲畫面；「在遊戲開」打開遊戲原生的詳細視窗。兩者都不會對遊戲伺服器連線（卡片的立繪第一次要下載）。我的最愛圖示與備忘錄要進一次包包（練成角色清單）才有。");
     ui.add_space(4.0);
 
     // 條件區最多佔一半高度，剩下留給結果清單
@@ -609,6 +772,12 @@ pub fn ui(ui: &mut egui::Ui) {
             .collect();
         let mut hits: Vec<&Horse> = mine.iter().copied().filter(|h| filter.matches(h, &fav, skill_names)).collect();
         filter.sort(&mut hits);
+        {
+            let mut order = HITS.lock().unwrap();
+            if order.len() != hits.len() || order.iter().zip(&hits).any(|(a, h)| *a != h.id) {
+                *order = hits.iter().map(|h| h.id).collect();
+            }
+        }
 
         ui.horizontal_wrapped(|ui| {
             ui.label(egui::RichText::new(format!("符合 {} 隻", hits.len())).strong());
@@ -648,7 +817,10 @@ pub fn ui(ui: &mut egui::Ui) {
 fn result_row(ui: &mut egui::Ui, h: &Horse, height: f32) {
     ui.allocate_ui(egui::vec2(ui.available_width(), height), |ui| {
         ui.horizontal(|ui| {
-            if ui.button("開啟").on_hover_text("在遊戲裡打開詳細資料").clicked() {
+            if ui.button("看卡片").on_hover_text("在這個視窗裡看因子卡片，不碰遊戲畫面").clicked() {
+                view_card(ui.ctx(), h.id);
+            }
+            if ui.small_button("在遊戲開").on_hover_text("在遊戲裡打開原生的詳細視窗（會疊在遊戲畫面最上層）").clicked() {
                 open_in_game(h.id);
             }
             ui.vertical(|ui| {
